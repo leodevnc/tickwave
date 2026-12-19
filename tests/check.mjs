@@ -13,7 +13,7 @@ assert(html.indexOf('src="macro.js"') < html.indexOf('src="app.js"'))
 // Synthetic observations keep a fresh checkout testable offline.
 const { macroData, macroBars, observationScale } = runInNewContext(
   read('macro.js') + '\n;({macroData, macroBars, observationScale})',
-  { monthLabel: t => new Date(t).toISOString().slice(0, 7) }
+  { window:{addEventListener(){}}, document:{addEventListener(){}}, setInterval(){}, monthLabel: t => new Date(t).toISOString().slice(0, 7) }
 )
 const day = n => Date.UTC(2024, 0, n)
 macroData.WALCL = [[day(24), 6], [day(31), 7], [day(38), 8]]

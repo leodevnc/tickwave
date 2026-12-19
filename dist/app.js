@@ -8,7 +8,12 @@ const all=Object.keys(coins),read=(k,d)=>JSON.parse(localStorage.getItem(k)||'nu
 Object.assign(coins,{WALCL:['연준 총자산','▥','38669b'],DXY:['달러 인덱스','$','168876']})
 const requested=new URLSearchParams(location.search).get('symbol')
 let coin=[...all,...Object.keys(macro)].includes(requested)?requested:'BTC',tf=new URLSearchParams(location.search).get('tf')==='1M'?'1M':macro[coin]?.period||'1h',watch=read('watch',all.slice(0,8)),data=[],quotes={},mode='cursor',drawings=read('drawings',{}),past=[],future=[],active=null,hidden=false,line=false,log=false,flags=read('ma',[true,true,true]),count=innerWidth<650?57:143,offset=0,drag=null,hover=null,geom,version=0
-if(macro[coin])count=tf==='1M'?600:260
+const preferredCounts=new Map()
+const defaultCount=()=>macro[coin]?(tf==='1M'?600:260):innerWidth<650?57:143
+const zoomKey=()=> (macro[coin]?'macro':'crypto')+tf
+function restoreCount(){count=preferredCounts.get(zoomKey())??defaultCount()}
+function setCount(n){count=Math.max(12,n);preferredCounts.set(zoomKey(),count)}
+restoreCount()
 if(!read('wldAdded',false)){
  if(!watch.includes('WLD'))watch.push('WLD')
  save('watch',watch)
@@ -24,11 +29,11 @@ function modal(title){dlg.innerHTML='<div class=row><b>'+title+'</b><i></i><butt
 dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
 function picker(edit){modal(edit?'관심종목 편집':'종목 검색');let input=document.createElement('input');input.type='search';input.placeholder='종목명 또는 심볼 검색';dlg.append(input);let box=document.createElement('div');dlg.append(box)
 function filter(){box.innerHTML='';for(let s of (edit?all:[...Object.keys(macro),...all]).filter(s=>(s+(macro[s]?.alias||'USDT')+coins[s][0]).includes(input.value.toUpperCase()))){let b=btn(box,s,badge(s)+s+' <small>'+coins[s][0]+'</small><i></i>'+(edit?(watch.includes(s)?'✓':'＋'):(macro[s]?.unit||'USDT')),()=>{if(edit){watch=watch.includes(s)?watch.filter(x=>x!==s):watch.concat(s);save('watch',watch);filter();sidebar()}else choose(s)});b.style.width='100%'}if(!box.children.length)box.textContent='검색 결과 없음'}
-input.oninput=filter;filter();input.focus()}
+input.oninput=filter;filter();if(matchMedia('(hover:hover) and (pointer:fine)').matches)input.focus({preventScroll:true})}
 $('#sym').onclick=()=>picker(false);$('#add').onclick=()=>picker(true)
-function choose(s){dlg.close();if(mobile())panel.hidden=true;if(macro[s]||macro[coin]){tf=macro[s]?.period||'1h';count=macro[s]?260:innerWidth<650?57:143}
-coin=s;let url=new URL(location.href);url.searchParams.set('symbol',s);if(tf!=='1M')url.searchParams.delete('tf');history.replaceState(null,'',url);past=[];future=[];load()}
-for(let k in periods)btn($('#times'),periods[k],periods[k],()=>{tf=k;if(macro[coin])count=k==='1M'?data.length||500:260;let url=new URL(location.href);if(k==='1M')url.searchParams.set('tf',k);else url.searchParams.delete('tf');history.replaceState(null,'',url);load()}).dataset.tf=k
+function choose(s){dlg.querySelector('input')?.blur();dlg.close();if(mobile())panel.hidden=true;if(s===coin)return;if(!periodAllowed(s,tf)||(!macro[s]&&macro[coin]&&tf!=='1M'))tf=macro[s]?.period||'1h'
+coin=s;restoreCount();let url=new URL(location.href);url.searchParams.set('symbol',s);if(tf!=='1M')url.searchParams.delete('tf');history.replaceState(null,'',url);past=[];future=[];load()}
+for(let k in periods)btn($('#times'),periods[k],periods[k],()=>{tf=k;restoreCount();let url=new URL(location.href);if(k==='1M')url.searchParams.set('tf',k);else url.searchParams.delete('tf');history.replaceState(null,'',url);load()}).dataset.tf=k
 $('#type').innerHTML=icon('candle')+'<span class=desk>캔들</span>';$('#type').onclick=()=>{line=!line;$('#type').innerHTML=icon(line?'ind':'candle')+'<span class=desk>'+(line?'라인':'캔들')+'</span>';render()}
 $('#ind').innerHTML=icon('ind')+'지표';$('#ind').onclick=()=>{modal('보조지표');['단순 이동평균 (20)','단순 이동평균 (60)','거래량'].forEach((t,i)=>{if(macro[coin]&&i===2)return;let l=document.createElement('label');l.innerHTML='<input type=checkbox '+(flags[i]?'checked':'')+'> '+t;l.firstChild.onchange=()=>{flags[i]=!flags[i];save('ma',flags);render()};dlg.append(l)})}
 function items(){return drawings[coin]??=[]}
@@ -120,8 +125,8 @@ cv.onpointermove=e=>{if(!data.length||drag&&drag.id!==e.pointerId)return;hover=p
 else if(mode==='cursor')offset=drag.offset+Math.round((hover[0]-drag.p[0])/geom.dx)}render()}
 cv.onpointerup=e=>{if(drag?.id!==e.pointerId)return;drag=null;if(active&&(active.pts.length>1||active.k==='horizontal'))commit(items().concat(active));active=null;if(e.pointerType==='touch')hover=null;render()}
 cv.onpointercancel=()=>{drag=active=hover=null;render()};cv.onpointerleave=()=>{hover=null;render()}
-cv.onwheel=e=>{e.preventDefault();if(drag||!geom)return;let next=Math.max(12,Math.min(data.length,Math.round(count*(e.deltaY>0?1.15:.87))));offset+=Math.round((count-next)*(1-point(e)[0]/geom.w));count=next;render()}
-for(let [label,k] of [['−',1.3],['＋',.75],['50봉',50],['100봉',100],['전체',500]])btn($('#ranges'),label,label,()=>{count=k===500?data.length:k<2?Math.round(count*k):k;if(k>=2)offset=0;render()})
+cv.onwheel=e=>{e.preventDefault();if(drag||!geom)return;let next=Math.max(12,Math.min(data.length,Math.round(count*(e.deltaY>0?1.15:.87))));offset+=Math.round((count-next)*(1-point(e)[0]/geom.w));setCount(next);render()}
+for(let [label,k] of [['−',1.3],['＋',.75],['50봉',50],['100봉',100],['전체',500]])btn($('#ranges'),label,label,()=>{setCount(k===500?Number.MAX_SAFE_INTEGER:k<2?Math.round(count*k):k);if(k>=2)offset=0;render()})
 $('#log').onclick=()=>{$('#log').classList.toggle('on',log=!log);render()}
-$('#reset').onclick=()=>{offset=0;count=macro[coin]?260:innerWidth<650?57:143;tool('cursor')}
+$('#reset').onclick=()=>{offset=0;preferredCounts.delete(zoomKey());restoreCount();tool('cursor')}
 new ResizeObserver(render).observe($('#plot'));load();Object.keys(macro).forEach(initMacro);quotesLoad(true);setInterval(()=>{if(!document.hidden&&!drag){load(true);quotesLoad(false)}},60000)

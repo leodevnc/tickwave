@@ -34,23 +34,76 @@ function macroList(){
  for(let s of Object.keys(macro)){
  let m=macro[s],rows=macroData[s],title=badge(s)+'<span style="text-align:left">'+m.name+'<br><small>'+s+'</small></span>'
  let b=btn(list,m.name,title+'<i></i>',()=>choose(s));b.className='macroRow'+(s===coin?' active':'')
- if(!rows){b.innerHTML+='<small>불러오는 중</small>';continue}
+ if(!rows){b.innerHTML+='<small>'+(feedState[s]||'불러오는 중')+'</small>';continue}
  let a=macroBars(s,m.period),last=a.at(-1),p=last[4],delta=(p/a.at(-2)[4]-1)*100
  let vs=a.slice(-42).map(v=>v[4]),lo=Math.min(...vs),hi=Math.max(...vs)
- b.title=m.name+' · '+iso(last[0])+' 기준';let pts=vs.map((v,i)=>i*1.3+','+(23-20*(v-lo)/(hi-lo||1))).join(' ')
+ b.querySelector('small').append(' · '+iso(last[0]).slice(5));b.title=m.name+' · '+iso(last[0])+' 기준';let pts=vs.map((v,i)=>i*1.3+','+(23-20*(v-lo)/(hi-lo||1))).join(' ')
  b.innerHTML+='<svg viewBox="0 0 55 26" style="width:55px;height:26px"><polyline points="'+pts+'" fill="none" stroke="'+m.color+'" stroke-width="1.6"/></svg><span style="text-align:right">'+fmt(p,s)+' '+m.unit+'<br><small class="'+color(delta)+'">'+(s==='WALCL'?'주간 ':'일간 ')+pct(delta)+'</small></span>'
- if(coin===s)$('#stats').innerHTML='<div class=row>'+badge(s)+'<b>'+m.name+'</b><small>'+s+'</small></div><p style="font-size:24px">'+fmt(p,s)+' <small>'+m.unit+'</small></p><p class=muted>'+iso(last[0])+' 기준 · '+(s==='WALCL'?'수요일 관측값':'거래일 종가')+'</p><a href="'+m.url+'" target="_blank" rel="noopener">'+m.source+' ↗</a>'
+ if(coin===s)$('#stats').innerHTML='<div class=row>'+badge(s)+'<b>'+m.name+'</b><small>'+s+'</small></div><p style="font-size:24px">'+fmt(p,s)+' <small>'+m.unit+'</small></p><p class=muted>'+iso(last[0])+' 기준 · '+(s==='WALCL'?'수요일 관측값':'거래일 종가')+'</p><p class=muted>'+(feedState[s]||'확인 중')+' · '+(s==='WALCL'?'6시간':'15분')+'마다 확인</p><a href="'+m.url+'" target="_blank" rel="noopener">'+m.source+' ↗</a>'
  }
 }
-async function initMacro(s){
- try{let response=await fetch(s+'.json');if(!response.ok)throw Error();macroData[s]=await response.json();macroList();if(coin===s)load()}
- catch{if(coin===s)$('#state').textContent='데이터 연결 실패'}
+const feedState={}, busyFeeds=new Set(), nextCheck={}
+function mergeMacro(s,rows){
+ const old=macroData[s]||[]
+ if(!Array.isArray(rows)||rows.length<2||rows.at(-1)[0]<(old.at(-1)?.[0]||0))return false
+ const byTime=new Map(old.map(row=>[row[0],row]))
+ for(const row of rows){
+  if(!Array.isArray(row)||row.length!==(s==='WALCL'?2:6)||!row.every(Number.isFinite)||row[1]<=0)return false
+  byTime.set(row[0],row)
+ }
+ macroData[s]=[...byTime.values()].sort((a,b)=>a[0]-b[0])
+ for(const tf of ['1d','1w','1M'])delete macroCache[s+tf]
+ return true
 }
+function presentMacro(s){
+ macroList()
+ if(coin===s)showMacro()
+}
+async function initMacro(s){
+ try{
+  const r=await fetch(s+'.json')
+  if(r.ok)mergeMacro(s,await r.json())
+ }catch{}
+ try{
+  const cached=read('macro-'+s,null)
+  if(cached)mergeMacro(s,cached)
+ }catch{}
+ feedState[s]='확인 중'
+ presentMacro(s)
+ await updateMacro(s)
+}
+async function updateMacro(s){
+ if(busyFeeds.has(s)||document.hidden||drag||Date.now()<(nextCheck[s]||0))return
+ busyFeeds.add(s)
+ try{
+  const r=await fetch('/api/macro/'+s,{cache:'no-store',signal:AbortSignal.timeout(18000)})
+  if(!r.ok)throw Error()
+  const payload=await r.json()
+  if(!mergeMacro(s,payload.rows))throw Error()
+  try{save('macro-'+s,macroData[s])}catch{}
+  if(payload.stale||payload.expires<=Date.now())throw Error()
+  feedState[s]='확인 '+stamp(payload.checked).slice(-5)
+  nextCheck[s]=payload.expires
+ }catch{
+  feedState[s]=macroData[s]?'갱신 지연':'연결 실패'
+  nextCheck[s]=Date.now()+300000
+ }finally{
+  busyFeeds.delete(s)
+  presentMacro(s)
+ }
+}
+function checkFeeds(){for(const s of Object.keys(macro))if(feedState[s])updateMacro(s)}
+document.addEventListener('visibilitychange',checkFeeds)
+window.addEventListener('online',()=>{for(const s in nextCheck)nextCheck[s]=0;checkFeeds()})
+setInterval(checkFeeds,30000)
 function showMacro(){
- let s=coin,m=macro[s];$('#state').className=''
- if(!macroData[s]){$('#state').textContent='불러오는 중';return}
+ const s=coin,info=feedState[s]||'확인 중'
+ $('#state').className=info.startsWith('확인 ' )&&info!=='확인 중'?'live':''
+ if(!macroData[s]){$('#state').textContent=info;return}
+ const previous=data.at(-1)?.[0]
  data=macroBars(s,tf)
- $('#state').textContent='저장 자료 · '+iso(macroData[s].at(-1)[0])
+ if(offset&&previous&&data.at(-1)[0]>previous)offset+=data.filter(r=>r[0]>previous).length
+ $('#state').textContent=info+' · '+iso(macroData[s].at(-1)[0])
  render()
 }
 function periodAllowed(s,k){return !macro[s]||k==='1w'||k==='1M'||(s==='DXY'&&k==='1d')}

@@ -5,21 +5,29 @@ Browser-based charting for crypto and macro markets. The interface includes cand
 ## Run locally
 
 ```sh
-python3 -m http.server 8000 --bind 127.0.0.1 --directory dist
+node scripts/build.mjs
+node scripts/dev.mjs
 ```
 
-Open http://127.0.0.1:8000. There is no build step. The crypto chart can request Binance's public market-data endpoint when local snapshots are absent. Availability depends on your browser and network.
+Open http://127.0.0.1:8000. Use Node.js 22 or later. Rebuild and restart after editing the app or local snapshots. The crypto chart can request Binance's public market-data endpoint when local snapshots are absent. Availability depends on your browser and network.
 
 ## Data and deployment
 
-This repository contains the chart application, not the hosted site's settings or historical data snapshots. Macro charts need separately sourced, authorized `dist/WALCL.json` and `dist/DXY.json`. WALCL uses rows of `[timeMs, valueInTrillionUSD]`; DXY uses `[timeMs, open, high, low, close, volume]`. Optional cached crypto candles use the same six-column form in files such as `dist/BTC1d.json`. All timestamps are Unix milliseconds. Keep observations ordered oldest to newest.
+This repository contains the chart application, not the hosted site's settings or historical data snapshots. For full offline history, provide authorized `dist/WALCL.json` and `dist/DXY.json`. WALCL uses rows of `[timeMs, valueInTrillionUSD]`; DXY uses `[timeMs, open, high, low, close, volume]`. Optional cached crypto candles use the same six-column form in files such as `dist/BTC1d.json`. All timestamps are Unix milliseconds. Keep observations ordered oldest to newest.
 
 The GitHub repository does not deploy changes to the hosted site automatically.
 
 ## Development checks
 
-Run `node tests/check.mjs` with Node.js 20 or newer. No packages or credentials are required. The checks cover script loading order, monthly WALCL observations, DXY weekly candles, drawing coordinates across weekends and any locally available snapshots.
+Run `npm test` with Node.js 22 or newer. No packages or credentials are required. The checks cover script loading order, monthly WALCL observations, DXY weekly candles, drawing coordinates across weekends and any locally available snapshots.
 
 Use `node tests/check.mjs --full` to require all 68 local datasets before a complete release. Keep local market files, credentials and Sites configuration outside version control. Review staged changes with `git diff --cached` before publishing.
 
 For a browser smoke test, switch from BTC to WLD monthly, draw a trend line and reload. With macro data available, open WALCL and DXY separately and verify their date labels and supported intervals.
+
+
+## Macro refresh
+
+The same-origin Worker checks the Federal Reserve H.4.1 total assets series every six hours and Yahoo Finance DX-Y.NYB daily bars every 15 minutes while the dashboard is active. These are polling intervals. The Fed publishes weekly. DXY daily values may change before close. Inactive tabs check on return. No background scheduler is required.
+
+The app merges observations by UTC date and retains previously loaded history in local storage. On failure it displays the saved data and retries after five minutes. The server only accepts the two fixed feed names. Generated server bundles include any local snapshots and must stay out of version control.
