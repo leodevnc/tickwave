@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+.DS_Store
+*.log
+
+# Local Sites configuration and market snapshots
+/.openai/
+/dist/*.json
+*.bundle
