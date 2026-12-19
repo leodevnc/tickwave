@@ -1,5 +1,6 @@
 const macro={
  WALCL:{name:'연준 총자산',alias:'FED BALANCE SHEET 연준 대차대조표',unit:'조 달러',period:'1w',source:'연준 H.4.1',url:'https://www.federalreserve.gov/releases/h41/',color:'#77b5ff'},
+ GOLD:{name:'금 선물',alias:'GOLD GC=F COMEX 금선물',unit:'USD/oz',period:'1d',source:'Yahoo Finance · GC=F',url:'https://finance.yahoo.com/quote/GC%3DF/',color:'#eac466'},
  DXY:{name:'달러 인덱스',alias:'DOLLAR INDEX 달러지수 미국 달러 지수',unit:'pt',period:'1d',source:'Yahoo Finance · DX-Y.NYB',url:'https://finance.yahoo.com/quote/DX-Y.NYB/',color:'#43e4bf'}
 }
 const macroData={},macroCache={}
@@ -39,7 +40,7 @@ function macroList(){
  let vs=a.slice(-42).map(v=>v[4]),lo=Math.min(...vs),hi=Math.max(...vs)
  b.querySelector('small').append(' · '+iso(last[0]).slice(5));b.title=m.name+' · '+iso(last[0])+' 기준';let pts=vs.map((v,i)=>i*1.3+','+(23-20*(v-lo)/(hi-lo||1))).join(' ')
  b.innerHTML+='<svg viewBox="0 0 55 26" style="width:55px;height:26px"><polyline points="'+pts+'" fill="none" stroke="'+m.color+'" stroke-width="1.6"/></svg><span style="text-align:right">'+fmt(p,s)+' '+m.unit+'<br><small class="'+color(delta)+'">'+(s==='WALCL'?'주간 ':'일간 ')+pct(delta)+'</small></span>'
- if(coin===s)$('#stats').innerHTML='<div class=row>'+badge(s)+'<b>'+m.name+'</b><small>'+s+'</small></div><p style="font-size:24px">'+fmt(p,s)+' <small>'+m.unit+'</small></p><p class=muted>'+iso(last[0])+' 기준 · '+(s==='WALCL'?'수요일 관측값':'거래일 종가')+'</p><p class=muted>'+(feedState[s]||'확인 중')+' · '+(s==='WALCL'?'6시간':'15분')+'마다 확인</p><a href="'+m.url+'" target="_blank" rel="noopener">'+m.source+' ↗</a>'
+ if(coin===s)$('#stats').innerHTML='<div class=row>'+badge(s)+'<b>'+m.name+'</b><small>'+s+'</small></div><p style="font-size:24px">'+fmt(p,s)+' <small>'+m.unit+'</small></p><p class=muted>'+iso(last[0])+' 기준 · '+(s==='WALCL'?'수요일 관측값':s==='GOLD'?'GC=F · 트로이온스당 달러':'거래일 종가')+'</p><p class=muted>'+(feedState[s]||'확인 중')+' · '+(s==='WALCL'?'6시간':'15분')+'마다 확인</p><a href="'+m.url+'" target="_blank" rel="noopener">'+m.source+' ↗</a>'
  }
 }
 const feedState={}, busyFeeds=new Set(), nextCheck={}
@@ -106,7 +107,7 @@ function showMacro(){
  $('#state').textContent=info+' · '+iso(macroData[s].at(-1)[0])
  render()
 }
-function periodAllowed(s,k){return !macro[s]||k==='1w'||k==='1M'||(s==='DXY'&&k==='1d')}
+function periodAllowed(s,k){return !macro[s]||k==='1w'||k==='1M'||(macro[s]?.period==='1d'&&k==='1d')}
 function macroLegend(j){
  let [t,o,h,l,c]=data[j],m=macro[coin],prev=data[j-1]?.[4]
  let delta=prev?c/prev-1:0

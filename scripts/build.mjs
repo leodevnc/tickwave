@@ -2,7 +2,7 @@ import {existsSync,readFileSync,readdirSync,mkdirSync,writeFileSync,copyFileSync
 const dir=existsSync('public/index.html')?'public':'dist'
 const assets={}
 for(const file of readdirSync(dir)){
- if(/^(index\.html|(?:macro|app)\.js|(?:DXY|WALCL|(?:BTC|ETH|SOL|XRP|BNB|DOGE|ADA|LINK|AVAX|WLD|TRX)(?:15m|1h|4h|1d|1w|1M))\.json)$/.test(file))assets[file]=readFileSync(dir+'/'+file,'utf8')
+ if(/^(index\.html|(?:macro|app)\.js|(?:GOLD|DXY|WALCL|(?:BTC|ETH|SOL|XRP|BNB|DOGE|ADA|LINK|AVAX|WLD|ZEC|TRX)(?:15m|1h|4h|1d|1w|1M))\.json)$/.test(file))assets[file]=readFileSync(dir+'/'+file,'utf8')
 }
 if(!assets['index.html']||!assets['app.js']||!assets['macro.js'])throw Error('Missing client')
 const src=readFileSync('worker/index.mjs','utf8')

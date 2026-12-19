@@ -29,8 +29,10 @@ assert.deepEqual([...weekly[0]], [day(4), 100, 105, 99, 104, 0])
 const scale = observationScale(macroData.DXY)
 for (const n of [4, 5, 6, 7, 8]) assert.equal(scale.time(scale.index(day(n))), day(n))
 
-const files = ['WALCL','DXY']
-for (const symbol of 'BTC ETH SOL XRP BNB DOGE ADA LINK AVAX WLD TRX'.split(' ')) {
+macroData.GOLD = macroData.DXY.map(row=>[...row])
+assert.deepEqual([...macroBars('GOLD','1M')[0]],[day(4),100,105,98,100,0])
+const files = ['WALCL','DXY','GOLD']
+for (const symbol of 'BTC ETH SOL XRP BNB DOGE ADA LINK AVAX WLD ZEC TRX'.split(' ')) {
   for (const interval of ['15m','1h','4h','1d','1w','1M']) files.push(symbol + interval)
 }
 let checked = 0

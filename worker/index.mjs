@@ -2,6 +2,7 @@
 const assets = /* BUNDLED_ASSETS */ {}
 const feeds = {
   WALCL: ['https://www.federalreserve.gov/releases/h41/data.xml', 21600000],
+  GOLD: ['https://query1.finance.yahoo.com/v8/finance/chart/GC=F?interval=1d&range=1y', 900000],
   DXY: ['https://query1.finance.yahoo.com/v8/finance/chart/DX-Y.NYB?interval=1d&range=1y', 900000]
 }
 const cache = new Map()
@@ -20,9 +21,9 @@ export function parseFed(xml) {
   return rows
 }
 
-export function parseDxy(payload) {
+export function parseMarket(payload,expected) {
   const series=payload.chart.result[0]
-  if(series.meta.symbol!=='DX-Y.NYB') throw Error('Wrong index')
+  if(series.meta.symbol!==expected) throw Error('Unexpected market symbol')
   const q=series.indicators.quote[0], days=new Map()
   for(const [i,t] of series.timestamp.entries()){
     const values=[q.open[i],q.high[i],q.low[i],q.close[i]]
@@ -39,7 +40,7 @@ async function refresh(symbol) {
   const [url,ttl]=feeds[symbol]
   const res=await fetch(url,{headers:{'User-Agent':'Mozilla/5.0 (compatible; Tickwave/1.0)'},signal:AbortSignal.timeout(12000)})
   if(!res.ok)throw Error('Feed unavailable')
-  const rows=symbol==='WALCL'?parseFed(await res.text()):parseDxy(await res.json())
+  const rows=symbol==='WALCL'?parseFed(await res.text()):parseMarket(await res.json(),symbol==='GOLD'?'GC=F':'DX-Y.NYB')
   const checked=Date.now()
   if(rows.length<2 || !rows.every(([t],i)=>Number.isFinite(t)&&t<=checked&&(!i||t>rows[i-1][0])))throw Error('Invalid time series')
   if(checked-rows.at(-1)[0]>(symbol==='WALCL'?12:7)*86400000)throw Error('Stale feed')
@@ -52,7 +53,7 @@ export default {
   async fetch(request) {
     const path=new URL(request.url).pathname
     if(request.method!=='GET'&&request.method!=='HEAD')return new Response(null,{status:405})
-    const symbol=path.match(/^\/api\/macro\/(WALCL|DXY)$/)?.[1]
+    const symbol=path.match(/^\/api\/macro\/(WALCL|DXY|GOLD)$/)?.[1]
     if(symbol){
       let entry=cache.get(symbol)
       try{

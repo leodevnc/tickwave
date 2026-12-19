@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
-import worker, {parseFed,parseDxy} from '../worker/index.mjs'
+import worker, {parseFed,parseMarket} from '../worker/index.mjs'
 const fixture='<caption>In millions of dollars</caption><series description="Total Assets"><observation index="9-Dec-26" value="6000000.00" /><observation index="16-Dec-26" value="6100000.00" /></series>'
 assert.deepEqual(parseFed(fixture),[[Date.UTC(2026,11,9),6],[Date.UTC(2026,11,16),6.1]])
 assert.throws(()=>parseFed(fixture.replace('millions','billions')))
 const dx={chart:{result:[{meta:{symbol:'DX-Y.NYB'},timestamp:[14,15,16].map(d=>Date.UTC(2026,11,d,5)/1000),indicators:{quote:[{open:[99,null,102],close:[100,null,103],high:[101,null,105],low:[98,null,101]}]}}]}}
-assert.equal(parseDxy(dx).length,2)
+assert.equal(parseMarket(dx,'DX-Y.NYB').length,2)
+assert.throws(()=>parseMarket(dx,'GC=F'))
+const gold=structuredClone(dx)
+gold.chart.result[0].meta.symbol='GC=F'
+assert.equal(parseMarket(gold,'GC=F').length,2)
 const now=Date.now,original=globalThis.fetch
 let calls=0,clock=Date.UTC(2026,11,17)
 try{

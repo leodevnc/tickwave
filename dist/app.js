@@ -3,9 +3,9 @@ const C=ctx
 const paths={cursor:'M12 2v8m0 4v8M2 12h8m4 0h8',trend:'M5 18L18 5M2 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M17 5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',horizontal:'M2 12h8m4 0h8M10 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',box:'M4 5h16v14H4z',pen:'M3 17L16 4q4 -4 5 1L7 19l-5 2zM14 6l4 4',fib:'M3 4h18M3 9h13M3 14h16M3 20h18M4 20L20 4',trash:'M3 6h18M9 3h6M6 6l1 15h10l1-15M10 10v7m4-7v7',eye:'M2 12Q12 -3 22 12Q12 27 2 12M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',undo:'M9 5L3 11l6 6M3 11h12q6 0 6 8',redo:'M15 5l6 6-6 6M21 11H9q-6 0-6 8',camera:'M2 7h5l2-3h6l2 3h5v13H2zM8 13a4 4 0 1 0 8 0a4 4 0 1 0-8 0',watch:'M3 4h18v16H3zM14 4v16M17 8h1m-1 4h1',expand:'M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6',candle:'M7 2v5m-3 0h6v9H4zM7 16v4M17 5v5m-3 0h6v8h-6zM17 18v4',ind:'M3 20V4m0 16h18M6 15l5-6 4 3 6-8',search:'M3 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0M15 15l6 6'}
 function icon(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
 function btn(parent,label,k,fn){let b=document.createElement('button');b.title=label;b.setAttribute('aria-label',label);b.innerHTML=paths[k]?icon(k):k;b.onclick=fn;parent.append(b);return b}
-const coins={BTC:['비트코인','₿','f79b21'],ETH:['이더리움','♦','637dea'],SOL:['솔라나','≋','853df0'],XRP:['리플','X','313945'],BNB:['바이낸스 코인','◈','efb521'],DOGE:['도지코인','Ð','b89b46'],ADA:['카르다노','✣','2269df'],LINK:['체인링크','⬡','3058e8'],AVAX:['아발란체','▲','e8414a'],WLD:['월드코인','◎','343c4a'],TRX:['트론','▽','e93644']}
+const coins={BTC:['비트코인','₿','f79b21'],ETH:['이더리움','♦','637dea'],SOL:['솔라나','≋','853df0'],XRP:['리플','X','313945'],BNB:['바이낸스 코인','◈','efb521'],DOGE:['도지코인','Ð','b89b46'],ADA:['카르다노','✣','2269df'],LINK:['체인링크','⬡','3058e8'],AVAX:['아발란체','▲','e8414a'],WLD:['월드코인','◎','343c4a'],ZEC:['지캐시','ⓩ','bc8724'],TRX:['트론','▽','e93644']}
 const all=Object.keys(coins),read=(k,d)=>JSON.parse(localStorage.getItem(k)||'null')??d,save=(k,v)=>localStorage.setItem(k,JSON.stringify(v)),periods={'15m':'15분','1h':'1시간','4h':'4시간','1d':'1일','1w':'1주','1M':'1개월'},color=v=>v>=0?'up':'down',up='#29c7a6',down='#f35b74',fmt=(n,s=coin)=>s==='WALCL'?n.toFixed(4):s==='DXY'?n.toFixed(3):n.toLocaleString('en-US',{minimumFractionDigits:coins[s]&&['DOGE','ADA','TRX','XRP','WLD'].includes(s)?4:2,maximumFractionDigits:4}),pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%',badge=s=>'<span class=coin style="background:#'+coins[s][2]+'">'+coins[s][1]+'</span>'
-Object.assign(coins,{WALCL:['연준 총자산','▥','38669b'],DXY:['달러 인덱스','$','168876']})
+Object.assign(coins,{GOLD:['금 선물','Au','ba8927'],WALCL:['연준 총자산','▥','38669b'],DXY:['달러 인덱스','$','168876']})
 const requested=new URLSearchParams(location.search).get('symbol')
 let coin=[...all,...Object.keys(macro)].includes(requested)?requested:'BTC',tf=new URLSearchParams(location.search).get('tf')==='1M'?'1M':macro[coin]?.period||'1h',watch=read('watch',all.slice(0,8)),data=[],quotes={},mode='cursor',drawings=read('drawings',{}),past=[],future=[],active=null,hidden=false,line=false,log=false,flags=read('ma',[true,true,true]),count=innerWidth<650?57:143,offset=0,drag=null,hover=null,geom,version=0
 const preferredCounts=new Map()
@@ -19,6 +19,11 @@ if(!read('wldAdded',false)){
  save('watch',watch)
  save('wldAdded',true)
 }
+if(!read('zecAdded',false)){
+ if(!watch.includes('ZEC'))watch.push('ZEC')
+ save('watch',watch)
+ save('zecAdded',true)
+}
 panel.hidden=mobile()
 const actions=$('#actions')
 btn(actions,'차트 이미지 저장','camera',()=>{hover=null;render();let a=document.createElement('a');a.download=coin+(macro[coin]?'-':'USDT-')+tf+'.png';a.href=cv.toDataURL();a.click()})
@@ -28,7 +33,7 @@ $('#watchClose').onclick=()=>panel.hidden=true
 function modal(title){dlg.innerHTML='<div class=row><b>'+title+'</b><i></i><button onclick="this.closest(\'dialog\').close()">✕</button></div>';dlg.showModal()}
 dlg.onclick=e=>{if(e.target===dlg)dlg.close()}
 function picker(edit){modal(edit?'관심종목 편집':'종목 검색');let input=document.createElement('input');input.type='search';input.placeholder='종목명 또는 심볼 검색';dlg.append(input);let box=document.createElement('div');dlg.append(box)
-function filter(){box.innerHTML='';for(let s of (edit?all:[...Object.keys(macro),...all]).filter(s=>(s+(macro[s]?.alias||'USDT')+coins[s][0]).includes(input.value.toUpperCase()))){let b=btn(box,s,badge(s)+s+' <small>'+coins[s][0]+'</small><i></i>'+(edit?(watch.includes(s)?'✓':'＋'):(macro[s]?.unit||'USDT')),()=>{if(edit){watch=watch.includes(s)?watch.filter(x=>x!==s):watch.concat(s);save('watch',watch);filter();sidebar()}else choose(s)});b.style.width='100%'}if(!box.children.length)box.textContent='검색 결과 없음'}
+function filter(){box.innerHTML='';for(let s of (edit?all:[...Object.keys(macro),...all]).filter(s=>(s+(macro[s]?.alias||(s==='ZEC'?'USDT ZCASH 제트캐시':'USDT'))+coins[s][0]).includes(input.value.toUpperCase()))){let b=btn(box,s,badge(s)+s+' <small>'+coins[s][0]+'</small><i></i>'+(edit?(watch.includes(s)?'✓':'＋'):(macro[s]?.unit||'USDT')),()=>{if(edit){watch=watch.includes(s)?watch.filter(x=>x!==s):watch.concat(s);save('watch',watch);filter();sidebar()}else choose(s)});b.style.width='100%'}if(!box.children.length)box.textContent='검색 결과 없음'}
 input.oninput=filter;filter();if(matchMedia('(hover:hover) and (pointer:fine)').matches)input.focus({preventScroll:true})}
 $('#sym').onclick=()=>picker(false);$('#add').onclick=()=>picker(true)
 function choose(s){dlg.querySelector('input')?.blur();dlg.close();if(mobile())panel.hidden=true;if(s===coin)return;if(!periodAllowed(s,tf)||(!macro[s]&&macro[coin]&&tf!=='1M'))tf=macro[s]?.period||'1h'
