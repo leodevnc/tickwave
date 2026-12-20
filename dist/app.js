@@ -4,12 +4,14 @@ const paths={cursor:'M12 2v8m0 4v8M2 12h8m4 0h8',trend:'M5 18L18 5M2 18a2 2 0 1 
 function icon(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
 function btn(parent,label,k,fn){let b=document.createElement('button');b.title=label;b.setAttribute('aria-label',label);b.innerHTML=paths[k]?icon(k):k;b.onclick=fn;parent.append(b);return b}
 const coins={BTC:['비트코인','₿','f79b21'],ETH:['이더리움','♦','637dea'],SOL:['솔라나','≋','853df0'],XRP:['리플','X','313945'],BNB:['바이낸스 코인','◈','efb521'],DOGE:['도지코인','Ð','b89b46'],ADA:['카르다노','✣','2269df'],LINK:['체인링크','⬡','3058e8'],AVAX:['아발란체','▲','e8414a'],WLD:['월드코인','◎','343c4a'],ZEC:['지캐시','ⓩ','bc8724'],TRX:['트론','▽','e93644']}
-const all=Object.keys(coins),read=(k,d)=>JSON.parse(localStorage.getItem(k)||'null')??d,save=(k,v)=>localStorage.setItem(k,JSON.stringify(v)),periods={'15m':'15분','1h':'1시간','4h':'4시간','1d':'1일','1w':'1주','1M':'1개월'},color=v=>v>=0?'up':'down',up='#29c7a6',down='#f35b74',fmt=(n,s=coin)=>s==='WALCL'?n.toFixed(4):s==='DXY'?n.toFixed(3):n.toLocaleString('en-US',{minimumFractionDigits:coins[s]&&['DOGE','ADA','TRX','XRP','WLD'].includes(s)?4:2,maximumFractionDigits:4}),pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%',badge=s=>'<span class=coin style="background:#'+coins[s][2]+'">'+coins[s][1]+'</span>'
+const all=Object.keys(coins),read=(k,d)=>JSON.parse(localStorage.getItem(k)||'null')??d,save=(k,v)=>localStorage.setItem(k,JSON.stringify(v)),periods={'15m':'15분','1h':'1시간','4h':'4시간','1d':'1일','1w':'1주','1M':'1개월','3M':'3개월'},color=v=>v>=0?'up':'down',up='#29c7a6',down='#f35b74',fmt=(n,s=coin)=>s==='WALCL'?n.toFixed(4):s==='DXY'?n.toFixed(3):n.toLocaleString('en-US',{minimumFractionDigits:coins[s]&&['DOGE','ADA','TRX','XRP','WLD'].includes(s)?4:2,maximumFractionDigits:4}),pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%',badge=s=>'<span class=coin style="background:#'+coins[s][2]+'">'+coins[s][1]+'</span>'
 Object.assign(coins,{GOLD:['금 선물','Au','ba8927'],WALCL:['연준 총자산','▥','38669b'],DXY:['달러 인덱스','$','168876']})
 const requested=new URLSearchParams(location.search).get('symbol')
-let coin=[...all,...Object.keys(macro)].includes(requested)?requested:'BTC',tf=new URLSearchParams(location.search).get('tf')==='1M'?'1M':macro[coin]?.period||'1h',watch=read('watch',all.slice(0,8)),data=[],quotes={},mode='cursor',drawings=read('drawings',{}),past=[],future=[],active=null,hidden=false,line=false,log=false,flags=read('ma',[true,true,true]),count=innerWidth<650?57:143,offset=0,drag=null,hover=null,geom,version=0
+const requestedTf=new URLSearchParams(location.search).get('tf')
+const longPeriod=k=>k==='1M'||k==='3M'
+let coin=[...all,...Object.keys(macro)].includes(requested)?requested:'BTC',tf=longPeriod(requestedTf)?requestedTf:macro[coin]?.period||'1h',watch=read('watch',all.slice(0,8)),data=[],quotes={},mode='cursor',drawings=read('drawings',{}),past=[],future=[],active=null,hidden=false,line=false,log=false,flags=read('ma',[true,true,true]),count=innerWidth<650?57:143,offset=0,drag=null,hover=null,geom,version=0
 const preferredCounts=new Map()
-const defaultCount=()=>macro[coin]?(tf==='1M'?600:260):innerWidth<650?57:143
+const defaultCount=()=>macro[coin]?(longPeriod(tf)?600:260):innerWidth<650?57:143
 const zoomKey=()=> (macro[coin]?'macro':'crypto')+tf
 function restoreCount(){count=preferredCounts.get(zoomKey())??defaultCount()}
 function setCount(n){count=Math.max(12,n);preferredCounts.set(zoomKey(),count)}
@@ -36,9 +38,9 @@ function picker(edit){modal(edit?'관심종목 편집':'종목 검색');let inpu
 function filter(){box.innerHTML='';for(let s of (edit?all:[...Object.keys(macro),...all]).filter(s=>(s+(macro[s]?.alias||(s==='ZEC'?'USDT ZCASH 제트캐시':'USDT'))+coins[s][0]).includes(input.value.toUpperCase()))){let b=btn(box,s,badge(s)+s+' <small>'+coins[s][0]+'</small><i></i>'+(edit?(watch.includes(s)?'✓':'＋'):(macro[s]?.unit||'USDT')),()=>{if(edit){watch=watch.includes(s)?watch.filter(x=>x!==s):watch.concat(s);save('watch',watch);filter();sidebar()}else choose(s)});b.style.width='100%'}if(!box.children.length)box.textContent='검색 결과 없음'}
 input.oninput=filter;filter();if(matchMedia('(hover:hover) and (pointer:fine)').matches)input.focus({preventScroll:true})}
 $('#sym').onclick=()=>picker(false);$('#add').onclick=()=>picker(true)
-function choose(s){dlg.querySelector('input')?.blur();dlg.close();if(mobile())panel.hidden=true;if(s===coin)return;if(!periodAllowed(s,tf)||(!macro[s]&&macro[coin]&&tf!=='1M'))tf=macro[s]?.period||'1h'
-coin=s;restoreCount();let url=new URL(location.href);url.searchParams.set('symbol',s);if(tf!=='1M')url.searchParams.delete('tf');history.replaceState(null,'',url);past=[];future=[];load()}
-for(let k in periods)btn($('#times'),periods[k],periods[k],()=>{tf=k;restoreCount();let url=new URL(location.href);if(k==='1M')url.searchParams.set('tf',k);else url.searchParams.delete('tf');history.replaceState(null,'',url);load()}).dataset.tf=k
+function choose(s){dlg.querySelector('input')?.blur();dlg.close();if(mobile())panel.hidden=true;if(s===coin)return;if(!periodAllowed(s,tf)||(!macro[s]&&macro[coin]&&!longPeriod(tf)))tf=macro[s]?.period||'1h'
+coin=s;restoreCount();let url=new URL(location.href);url.searchParams.set('symbol',s);if(!longPeriod(tf))url.searchParams.delete('tf');history.replaceState(null,'',url);past=[];future=[];load()}
+for(let k in periods)btn($('#times'),periods[k],periods[k],()=>{tf=k;restoreCount();let url=new URL(location.href);if(longPeriod(k))url.searchParams.set('tf',k);else url.searchParams.delete('tf');history.replaceState(null,'',url);load()}).dataset.tf=k
 $('#type').innerHTML=icon('candle')+'<span class=desk>캔들</span>';$('#type').onclick=()=>{line=!line;$('#type').innerHTML=icon(line?'ind':'candle')+'<span class=desk>'+(line?'라인':'캔들')+'</span>';render()}
 $('#ind').innerHTML=icon('ind')+'지표';$('#ind').onclick=()=>{modal('보조지표');['단순 이동평균 (20)','단순 이동평균 (60)','거래량'].forEach((t,i)=>{if(macro[coin]&&i===2)return;let l=document.createElement('label');l.innerHTML='<input type=checkbox '+(flags[i]?'checked':'')+'> '+t;l.firstChild.onchange=()=>{flags[i]=!flags[i];save('ma',flags);render()};dlg.append(l)})}
 function items(){return drawings[coin]??=[]}
@@ -76,7 +78,7 @@ $('#info').classList.toggle('macro',!!macro[coin])
 document.querySelectorAll('[data-tf]').forEach(b=>{b.hidden=!periodAllowed(coin,b.dataset.tf);b.classList.toggle('on',tf===b.dataset.tf)})
 if(!refresh){offset=0;data=[];hover=drag=null;tool('cursor');sidebar()}
 if(macro[coin])return showMacro()
-let ok=false;for(let live of refresh?[true]:[false,true])try{let a=await fetchBars(coin,tf,live);if(id!==version)return;let end=tf==='1M'?monthStart(Math.floor(monthIndex(a.at(-1)[0]))+1):a.at(-1)[0]+a[1][0]-a[0][0];if(live&&Date.now()>end+60000)continue;data=a;ok=true;$('#state').textContent=live?'갱신 '+stamp(Date.now()).slice(-5):'저장 시세 '+stamp(a.at(-1)[0])+' 봉';$('#state').className=live?'live':'';render()}catch{}
+let ok=false;for(let live of refresh?[true]:[false,true])try{const sourceTf=tf==='3M'?'1M':tf;let a=await fetchBars(coin,sourceTf,live);if(id!==version)return;let end=sourceTf==='1M'?monthStart(Math.floor(monthIndex(a.at(-1)[0]))+1):a.at(-1)[0]+a[1][0]-a[0][0];if(live&&Date.now()>end+60000)continue;data=tf==='3M'?quarterly(a):a;ok=true;$('#state').textContent=live?'갱신 '+stamp(Date.now()).slice(-5):'저장 시세 '+stamp(a.at(-1)[0])+' 봉';$('#state').className=live?'live':'';render()}catch{}
 if(!ok&&id===version&&(!data.length||$("#state").className==="live")){$('#state').className='';$('#state').textContent=data.length?'갱신 지연':'시세 연결 실패'}}
 function stroke(pts,col,w=1,dash=[]){C.beginPath();C.strokeStyle=col;C.lineWidth=w;C.setLineDash(dash);pts.forEach(([x,y],i)=>i?C.lineTo(x,y):C.moveTo(x,y));C.stroke();C.setLineDash([])}
 function txt(str,x,y,col='#8d98a9',align='left'){C.fillStyle=col;C.textAlign=align;C.fillText(str,x,y)}
@@ -91,7 +93,7 @@ function render(){
 let W=$('#plot').clientWidth,H=$('#plot').clientHeight,d=devicePixelRatio
 cv.style.width=W+'px';cv.style.height=H+'px';cv.width=W*d;cv.height=H*d;C.scale(d,d);rect(0,0,W,H,'#0d1015');C.font='12px Arial';C.textBaseline='middle'
 if(!data.length){$('#info').innerHTML='';return}
-let scaleTime=macro[coin]?observationScale(data):null,volume=flags[2]&&!macro[coin],asLine=line||coin==='WALCL'
+let scaleTime=(macro[coin]||tf==='3M')?observationScale(data):null,volume=flags[2]&&!macro[coin],asLine=line||coin==='WALCL'
 let w=W-(W<550?69:85),h=H-29,n=data.length,dt=data[1][0]-data[0][0],t0=data[0][0]
 count=Math.max(12,Math.min(n,count));offset=Math.max(0,Math.min(n-count,offset))
 let end=n-offset,start=end-count,part=data.slice(start,end),dx=w/(count+Math.max(3,count*.055)),base=monthIndex(t0),X=t=>((scaleTime?scaleTime.index(t):tf==='1M'?monthIndex(t)-base:(t-t0)/dt)-start+.5)*dx,T=x=>scaleTime?scaleTime.time(x/dx+start-.5):tf==='1M'?monthTime(base+x/dx+start-.5):t0+(x/dx+start-.5)*dt,F=log?Math.log:v=>v,G=log?Math.exp:v=>v
@@ -102,7 +104,7 @@ geom={X,Y,w,h,T,P,dx}
 let raw=(P(0)-P(h))/Math.max(3,h/62),unit=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].find(v=>v*unit>=raw)*unit
 for(let p=Math.ceil(P(h)/step)*step;p<=P(0)&&step>0;p+=step){let y=Y(p);stroke([[0,y],[w,y]],'#1d222b');txt(fmt(p),w+8,y)}
 let stride=Math.ceil(85/dx)
-for(let j=start;j<end;j++){let x=X(data[j][0]);if(j%stride===0&&x>25){stroke([[x,0],[x,h]],'#1d222b');txt(macro[coin]?(stride*dt>2678400000?monthLabel(data[j][0]):iso(data[j][0])):tf==='1M'?monthLabel(data[j][0]):stamp(data[j][0]).slice(0,stride*dt<86400000?11:5),x,h+15,undefined,'center')}}
+for(let j=start;j<end;j++){let x=X(data[j][0]);if(j%stride===0&&x>25){stroke([[x,0],[x,h]],'#1d222b');txt(tf==='3M'?quarterLabel(data[j][0]):macro[coin]?(stride*dt>2678400000?monthLabel(data[j][0]):iso(data[j][0])):tf==='1M'?monthLabel(data[j][0]):stamp(data[j][0]).slice(0,stride*dt<86400000?11:5),x,h+15,undefined,'center')}}
 stroke([[w,0],[w,h],[0,h]],'#272d37')
 let vm=Math.max(...part.map(v=>v[5])),bw=Math.max(1,dx*.71)
 part.forEach(([t,o,a,b,c,v])=>{let x=X(t),col=c>=o?up:down
@@ -116,9 +118,9 @@ function tag(p,col){let y=Y(p);if(y<0||y>h)return;rect(w,y-11,W-w,22,col);txt(fm
 let last=data.at(-1),col=last[4]>=last[1]?'#149e87':'#e24b64'
 if(Y(last[4])<h&&Y(last[4])>0){stroke([[0,Y(last[4])],[w,Y(last[4])]],col,1,[4,4]);tag(last[4],col)}
 let j=end-1
-if(hover&&hover[0]<w&&hover[1]<h){let [x,y]=hover;j=Math.min(end-1,start+Math.floor(x/dx));x=X(data[j][0]);for(let a of [[[x,0],[x,h]],[[0,y],[w,y]]])stroke(a,'#717985',1,[4,4]);tag(P(y),'#465365');x=Math.min(w-55,Math.max(55,x));rect(x-55,h,110,26,'#37404e');txt(macro[coin]?iso(data[j][0]):tf==='1M'?monthLabel(data[j][0]):stamp(data[j][0]),x,h+13,'white','center')}
+if(hover&&hover[0]<w&&hover[1]<h){let [x,y]=hover;j=Math.min(end-1,start+Math.floor(x/dx));x=X(data[j][0]);for(let a of [[[x,0],[x,h]],[[0,y],[w,y]]])stroke(a,'#717985',1,[4,4]);tag(P(y),'#465365');x=Math.min(w-55,Math.max(55,x));rect(x-55,h,110,26,'#37404e');txt(tf==='3M'?quarterLabel(data[j][0]):macro[coin]?iso(data[j][0]):tf==='1M'?monthLabel(data[j][0]):stamp(data[j][0]),x,h+13,'white','center')}
 let [t,o,a,b,c,v]=data[j],delta=c-o
-$('#info').innerHTML=(macro[coin]?macroLegend(j):'<div class=row>'+badge(coin)+'<b>'+coins[coin][0]+' / USDT</b> · '+periods[tf]+' · Binance</div><div class="'+color(delta)+'"><span class=muted>시 </span>'+fmt(o)+' <span class=muted>고 </span>'+fmt(a)+' <span class=muted>저 </span>'+fmt(b)+' <span class=muted>종 </span>'+fmt(c)+' <span class=desk>'+pct(delta/o*100)+'</span></div>')+ma.map((arr,i)=>flags[i]?'<span style="color:'+colors[i]+'">MA '+[20,60][i]+'　'+(arr[j]?fmt(+arr[j].toFixed(arr[j]>100?2:4)):'–')+'</span>　':'').join('')
+$('#info').innerHTML=(macro[coin]?macroLegend(j):'<div class=row>'+badge(coin)+'<b>'+coins[coin][0]+' / USDT</b> · '+periods[tf]+(tf==='3M'?' · '+quarterLabel(t):'')+' · Binance</div><div class="'+color(delta)+'"><span class=muted>시 </span>'+fmt(o)+' <span class=muted>고 </span>'+fmt(a)+' <span class=muted>저 </span>'+fmt(b)+' <span class=muted>종 </span>'+fmt(c)+' <span class=desk>'+pct(delta/o*100)+'</span></div>')+ma.map((arr,i)=>flags[i]?'<span style="color:'+colors[i]+'">MA '+[20,60][i]+'　'+(arr[j]?fmt(+arr[j].toFixed(arr[j]>100?2:4)):'–')+'</span>　':'').join('')
 if(volume)txt('거래량  '+v.toLocaleString('en-US',{maximumFractionDigits:2})+' '+coin,13,h*.825,'#a8b2c1')
 }
 function point(e){let r=cv.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}

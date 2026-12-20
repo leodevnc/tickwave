@@ -5,9 +5,36 @@ const macro={
 }
 const macroData={},macroCache={}
 const iso=t=>new Date(t).toISOString().slice(0,10)
+function quarterStart(t){
+ const d=new Date(t)
+ return Date.UTC(d.getUTCFullYear(),3*Math.floor(d.getUTCMonth()/3),1)
+}
+function quarterLabel(t){
+ const d=new Date(t)
+ return d.getUTCFullYear()+' Q'+(1+Math.floor(d.getUTCMonth()/3))
+}
+function quarterly(rows,fed=false){
+ const out=[]
+ for(const row of rows){
+  const start=quarterStart(row[0]),last=out.at(-1)
+  if(!last||last[0]!==start){
+   const v=row[1]
+   out.push(fed?[start,v,v,v,v,0]:[start,...row.slice(1,6)])
+  }else if(fed){
+   last.fill(row[1],1,5)
+  }else{
+   last[2]=Math.max(last[2],row[2])
+   last[3]=Math.min(last[3],row[3])
+   last[4]=row[4]
+   last[5]+=row[5]
+  }
+ }
+ return out
+}
 function macroBars(s,tf){
  const key=s+tf
  if(macroCache[key])return macroCache[key]
+ if(tf==='3M')return macroCache[key]=quarterly(macroData[s],s==='WALCL')
  let out=[],previous
  for(const row of macroData[s]){
   let t=row[0],val=row[1],fed=s==='WALCL'
@@ -53,7 +80,7 @@ function mergeMacro(s,rows){
   byTime.set(row[0],row)
  }
  macroData[s]=[...byTime.values()].sort((a,b)=>a[0]-b[0])
- for(const tf of ['1d','1w','1M'])delete macroCache[s+tf]
+ for(const tf of ['1d','1w','1M','3M'])delete macroCache[s+tf]
  return true
 }
 function presentMacro(s){
@@ -107,9 +134,9 @@ function showMacro(){
  $('#state').textContent=info+' · '+iso(macroData[s].at(-1)[0])
  render()
 }
-function periodAllowed(s,k){return !macro[s]||k==='1w'||k==='1M'||(macro[s]?.period==='1d'&&k==='1d')}
+function periodAllowed(s,k){return !macro[s]||k==='1w'||k==='1M'||k==='3M'||(macro[s]?.period==='1d'&&k==='1d')}
 function macroLegend(j){
  let [t,o,h,l,c]=data[j],m=macro[coin],prev=data[j-1]?.[4]
  let delta=prev?c/prev-1:0
- return '<div class=row>'+badge(coin)+'<b>'+m.name+'</b> · '+periods[tf]+' · '+m.unit+'</div><div>'+(tf==='1M'?monthLabel(t):iso(t))+'　<strong style="color:'+m.color+'">'+fmt(c)+'</strong>　<span class="'+color(delta)+'">'+(prev?pct(100*delta):'')+'</span></div><div>'+(coin==='WALCL'?'연준 H.4.1 · '+(tf==='1M'?'월별 마지막 관측값':'수요일 기준'):'시 '+fmt(o)+'　고 '+fmt(h)+'　저 '+fmt(l))+'</div>'
+ return '<div class=row>'+badge(coin)+'<b>'+m.name+'</b> · '+periods[tf]+' · '+m.unit+'</div><div>'+(tf==='3M'?quarterLabel(t):tf==='1M'?monthLabel(t):iso(t))+'　<strong style="color:'+m.color+'">'+fmt(c)+'</strong>　<span class="'+color(delta)+'">'+(prev?pct(100*delta):'')+'</span></div><div>'+(coin==='WALCL'?'연준 H.4.1 · '+(tf==='3M'?'분기별 마지막 관측값':tf==='1M'?'월별 마지막 관측값':'수요일 기준'):'시 '+fmt(o)+'　고 '+fmt(h)+'　저 '+fmt(l))+'</div>'
 }

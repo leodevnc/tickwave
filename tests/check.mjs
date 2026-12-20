@@ -11,8 +11,8 @@ for (const name of ['macro.js', 'app.js']) {
 assert(html.indexOf('src="macro.js"') < html.indexOf('src="app.js"'))
 
 // Synthetic observations keep a fresh checkout testable offline.
-const { macroData, macroBars, observationScale } = runInNewContext(
-  read('macro.js') + '\n;({macroData, macroBars, observationScale})',
+const { macroData, macroBars, observationScale, quarterly, quarterLabel, periodAllowed } = runInNewContext(
+  read('macro.js') + '\n;({macroData, macroBars, observationScale, quarterly, quarterLabel, periodAllowed})',
   { window:{addEventListener(){}}, document:{addEventListener(){}}, setInterval(){}, monthLabel: t => new Date(t).toISOString().slice(0, 7) }
 )
 const day = n => Date.UTC(2024, 0, n)
@@ -54,3 +54,35 @@ for (const name of files) {
   }
 }
 console.log('Checked both scripts and ' + checked + ' time series.')
+
+// UTC year rollover, leap day, partial quarters, volume and period-end Fed observations.
+const candles=[
+ [Date.UTC(2023,11,1),9,11,8,10,7],
+ [day(1),10,12,9,11,10],
+ [Date.UTC(2024,1,29),11,16,8,15,20],
+ [Date.UTC(2024,2,31,23,59),15,15,7,8,30],
+ [Date.UTC(2024,3,1),8,9,6,7,40]
+]
+const q=quarterly(candles)
+assert.deepEqual(Array.from(q,r=>quarterLabel(r[0])),['2023 Q4','2024 Q1','2024 Q2'])
+assert.deepEqual([...q[1]],[day(1),10,16,7,8,60])
+assert.equal(candles[1][2],12)
+assert.equal(macroBars('WALCL','3M')[0][4],8)
+assert.deepEqual([...macroBars('GOLD','3M')[0]],[day(1),100,105,98,100,0])
+for(const sym of ['WALCL','DXY','GOLD','WLD','BTC'])assert(periodAllowed(sym,'3M'))
+for(const name of files.filter(k=>k.endsWith('1M')||['GOLD','WALCL','DXY'].includes(k))){
+ if(!existsSync(file(name+'.json')))continue
+ const rows=JSON.parse(read(name+'.json'))
+ const bars=quarterly(rows,name==='WALCL')
+ const groups=Map.groupBy(rows,r=>quarterLabel(r[0]))
+ assert.equal(bars.length,groups.size)
+ for(const [t,o,h,l,c,v] of bars){
+  const part=groups.get(quarterLabel(t))
+  if(name==='WALCL'){assert.equal(c,part.at(-1)[1]);continue}
+  assert.equal(o,part[0][1])
+  assert.equal(h,Math.max(...part.map(r=>r[2])))
+  assert.equal(l,Math.min(...part.map(r=>r[3])))
+  assert.equal(c,part.at(-1)[4])
+  assert.equal(v,part.reduce((sum,r)=>sum+r[5],0))
+ }
+}

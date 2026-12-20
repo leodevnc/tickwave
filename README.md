@@ -31,3 +31,7 @@ For a browser smoke test, switch from BTC to WLD monthly, draw a trend line and 
 The same-origin Worker checks the Federal Reserve H.4.1 total assets series every six hours and Yahoo Finance DX-Y.NYB and GC=F daily bars every 15 minutes while the dashboard is active. These are polling intervals. The Fed publishes weekly. DXY daily values may change before close. Inactive tabs check on return. No background scheduler is required.
 
 The app merges observations by UTC date and retains previously loaded history in local storage. On failure it displays the saved data and retries after five minutes. The server only accepts the three fixed feed names. Generated server bundles include any local snapshots and must stay out of version control.
+
+## Quarterly charts
+
+Choose 3개월 or open `/?symbol=BTC&tf=3M`. UTC calendar quarters start in January, April, July and October. Crypto uses monthly candles with summed volume. DXY and GOLD use daily bars. WALCL uses the last available observation in each quarter. The initial and current quarters can be partial.
