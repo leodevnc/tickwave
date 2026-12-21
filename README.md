@@ -21,7 +21,7 @@ The GitHub repository does not deploy changes to the hosted site automatically.
 
 Run `npm test` with Node.js 22 or newer. No packages or credentials are required. The checks cover script loading order, monthly WALCL observations, DXY weekly candles, drawing coordinates across weekends and any locally available snapshots.
 
-Use `node tests/check.mjs --full` to require all 75 local datasets before a complete release. Keep local market files, credentials and Sites configuration outside version control. Review staged changes with `git diff --cached` before publishing.
+Use `node tests/check.mjs --full` to require all 76 local datasets before a complete release. Keep local market files, credentials and Sites configuration outside version control. Review staged changes with `git diff --cached` before publishing.
 
 For a browser smoke test, switch from BTC to WLD monthly, draw a trend line and reload. With macro data available, open WALCL and DXY separately and verify their date labels and supported intervals.
 
@@ -30,8 +30,12 @@ For a browser smoke test, switch from BTC to WLD monthly, draw a trend line and 
 
 The same-origin Worker checks the Federal Reserve H.4.1 total assets series every six hours and Yahoo Finance DX-Y.NYB and GC=F daily bars every 15 minutes while the dashboard is active. These are polling intervals. The Fed publishes weekly. DXY daily values may change before close. Inactive tabs check on return. No background scheduler is required.
 
-The app merges observations by UTC date and retains previously loaded history in local storage. On failure it displays the saved data and retries after five minutes. The server only accepts the three fixed feed names. Generated server bundles include any local snapshots and must stay out of version control.
+The app merges observations by UTC date and retains previously loaded history in local storage. On failure it displays the saved data and retries after five minutes. The server only accepts the four fixed feed names. Generated server bundles include any local snapshots and must stay out of version control.
 
 ## Quarterly charts
 
 Choose 3개월 or open `/?symbol=BTC&tf=3M`. UTC calendar quarters start in January, April, July and October. Crypto uses monthly candles with summed volume. DXY and GOLD use daily bars. WALCL uses the last available observation in each quarter. The initial and current quarters can be partial.
+
+## Bitcoin dominance
+
+Open `/?symbol=BTC.D` for Bitcoin's percentage of total crypto market capitalization as reported by CoinMarketCap. Changes are percentage points. This line series uses daily UTC samples, with the latest available intraday reading for today. Weekly, monthly and quarterly views take the last available sample. The Worker checks the feed every 15 minutes while active. Optional `dist/BTC.D.json` contains sorted [UTC day in ms, percentage] pairs. The hosted snapshot uses the first valid hourly observation on seven dates with missing or zero midnight readings. Coverage and methodology can differ across providers.

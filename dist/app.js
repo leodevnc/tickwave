@@ -4,8 +4,8 @@ const paths={cursor:'M12 2v8m0 4v8M2 12h8m4 0h8',trend:'M5 18L18 5M2 18a2 2 0 1 
 function icon(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[k]+'"/></svg>'}
 function btn(parent,label,k,fn){let b=document.createElement('button');b.title=label;b.setAttribute('aria-label',label);b.innerHTML=paths[k]?icon(k):k;b.onclick=fn;parent.append(b);return b}
 const coins={BTC:['비트코인','₿','f79b21'],ETH:['이더리움','♦','637dea'],SOL:['솔라나','≋','853df0'],XRP:['리플','X','313945'],BNB:['바이낸스 코인','◈','efb521'],DOGE:['도지코인','Ð','b89b46'],ADA:['카르다노','✣','2269df'],LINK:['체인링크','⬡','3058e8'],AVAX:['아발란체','▲','e8414a'],WLD:['월드코인','◎','343c4a'],ZEC:['지캐시','ⓩ','bc8724'],TRX:['트론','▽','e93644']}
-const all=Object.keys(coins),read=(k,d)=>JSON.parse(localStorage.getItem(k)||'null')??d,save=(k,v)=>localStorage.setItem(k,JSON.stringify(v)),periods={'15m':'15분','1h':'1시간','4h':'4시간','1d':'1일','1w':'1주','1M':'1개월','3M':'3개월'},color=v=>v>=0?'up':'down',up='#29c7a6',down='#f35b74',fmt=(n,s=coin)=>s==='WALCL'?n.toFixed(4):s==='DXY'?n.toFixed(3):n.toLocaleString('en-US',{minimumFractionDigits:coins[s]&&['DOGE','ADA','TRX','XRP','WLD'].includes(s)?4:2,maximumFractionDigits:4}),pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%',badge=s=>'<span class=coin style="background:#'+coins[s][2]+'">'+coins[s][1]+'</span>'
-Object.assign(coins,{GOLD:['금 선물','Au','ba8927'],WALCL:['연준 총자산','▥','38669b'],DXY:['달러 인덱스','$','168876']})
+const all=Object.keys(coins),read=(k,d)=>JSON.parse(localStorage.getItem(k)||'null')??d,save=(k,v)=>localStorage.setItem(k,JSON.stringify(v)),periods={'15m':'15분','1h':'1시간','4h':'4시간','1d':'1일','1w':'1주','1M':'1개월','3M':'3개월'},color=v=>v>=0?'up':'down',up='#29c7a6',down='#f35b74',fmt=(n,s=coin)=>s==='BTC.D'?n.toFixed(2):s==='WALCL'?n.toFixed(4):s==='DXY'?n.toFixed(3):n.toLocaleString('en-US',{minimumFractionDigits:coins[s]&&['DOGE','ADA','TRX','XRP','WLD'].includes(s)?4:2,maximumFractionDigits:4}),pct=n=>(n>=0?'+':'')+n.toFixed(2)+'%',badge=s=>'<span class=coin style="background:#'+coins[s][2]+'">'+coins[s][1]+'</span>'
+Object.assign(coins,{'BTC.D':['BTC 도미넌스','₿','d68922'],GOLD:['금 선물','Au','ba8927'],WALCL:['연준 총자산','▥','38669b'],DXY:['달러 인덱스','$','168876']})
 const requested=new URLSearchParams(location.search).get('symbol')
 const requestedTf=new URLSearchParams(location.search).get('tf')
 const longPeriod=k=>k==='1M'||k==='3M'
@@ -73,7 +73,7 @@ if(watch.includes(s)){let b=btn(l,s,'<span class=row>'+badge(s)+'<b>'+s+'</b></s
 if(s===coin){let low=Math.min(...a.slice(1).map(x=>x[3])),high=Math.max(...a.slice(1).map(x=>x[2]));$('#stats').innerHTML='<div class=row>'+badge(s)+'<b>'+coins[s][0]+'</b><small>'+s+'USDT</small></div><div style="font-size:26px;margin:13px 0 5px">'+fmt(p)+' <small>USDT</small></div><div class='+color(d)+'>'+fmt(p-v[0])+' ('+pct(d)+') · 24h</div><p class="row muted">저가<i></i>고가</p><div style="height:4px;background:linear-gradient(90deg,#ed6175,#31d6ae);border-radius:4px"><div style="position:relative;top:-3px;width:4px;height:10px;background:white;left:'+100*(p-low)/(high-low||1)+'%"></div></div><p class=row>'+fmt(low)+'<i></i>'+fmt(high)+'</p><small>Binance · '+(live?'갱신':'저장')+' · '+stamp(a.at(-1)[0])+' KST 봉</small>'}}}
 async function load(refresh=false){if(refresh&&macro[coin])return
 let id=++version;$('#sym').innerHTML=icon('search')+coin+(macro[coin]?'':'USDT')
-$('#type').hidden=coin==='WALCL'
+$('#type').hidden=!!macro[coin]?.scalar
 $('#info').classList.toggle('macro',!!macro[coin])
 document.querySelectorAll('[data-tf]').forEach(b=>{b.hidden=!periodAllowed(coin,b.dataset.tf);b.classList.toggle('on',tf===b.dataset.tf)})
 if(!refresh){offset=0;data=[];hover=drag=null;tool('cursor');sidebar()}
@@ -93,7 +93,7 @@ function render(){
 let W=$('#plot').clientWidth,H=$('#plot').clientHeight,d=devicePixelRatio
 cv.style.width=W+'px';cv.style.height=H+'px';cv.width=W*d;cv.height=H*d;C.scale(d,d);rect(0,0,W,H,'#0d1015');C.font='12px Arial';C.textBaseline='middle'
 if(!data.length){$('#info').innerHTML='';return}
-let scaleTime=(macro[coin]||tf==='3M')?observationScale(data):null,volume=flags[2]&&!macro[coin],asLine=line||coin==='WALCL'
+let scaleTime=(macro[coin]||tf==='3M')?observationScale(data):null,volume=flags[2]&&!macro[coin],asLine=line||!!macro[coin]?.scalar
 let w=W-(W<550?69:85),h=H-29,n=data.length,dt=data[1][0]-data[0][0],t0=data[0][0]
 count=Math.max(12,Math.min(n,count));offset=Math.max(0,Math.min(n-count,offset))
 let end=n-offset,start=end-count,part=data.slice(start,end),dx=w/(count+Math.max(3,count*.055)),base=monthIndex(t0),X=t=>((scaleTime?scaleTime.index(t):tf==='1M'?monthIndex(t)-base:(t-t0)/dt)-start+.5)*dx,T=x=>scaleTime?scaleTime.time(x/dx+start-.5):tf==='1M'?monthTime(base+x/dx+start-.5):t0+(x/dx+start-.5)*dt,F=log?Math.log:v=>v,G=log?Math.exp:v=>v
@@ -102,7 +102,7 @@ let vals=part.flatMap(v=>[v[2],v[3]]);ma.forEach((a,i)=>{if(flags[i])vals.push(.
 let hi=F(Math.max(...vals)),lo=F(Math.min(...vals)),top=Math.min(h*.23,W<600?90:106),bottom=h*(volume?.78:.94),scale=(bottom-top)/(hi-lo||1),Y=p=>top+(hi-F(p))*scale,P=y=>G(hi-(y-top)/scale)
 geom={X,Y,w,h,T,P,dx}
 let raw=(P(0)-P(h))/Math.max(3,h/62),unit=10**Math.floor(Math.log10(raw)),step=[1,2,2.5,5,10].find(v=>v*unit>=raw)*unit
-for(let p=Math.ceil(P(h)/step)*step;p<=P(0)&&step>0;p+=step){let y=Y(p);stroke([[0,y],[w,y]],'#1d222b');txt(fmt(p),w+8,y)}
+for(let p=Math.ceil(P(h)/step)*step;p<=P(0)&&step>0;p+=step){let y=Y(p);stroke([[0,y],[w,y]],'#1d222b');txt(fmt(p)+(coin==='BTC.D'?'%':''),w+8,y)}
 let stride=Math.ceil(85/dx)
 for(let j=start;j<end;j++){let x=X(data[j][0]);if(j%stride===0&&x>25){stroke([[x,0],[x,h]],'#1d222b');txt(tf==='3M'?quarterLabel(data[j][0]):macro[coin]?(stride*dt>2678400000?monthLabel(data[j][0]):iso(data[j][0])):tf==='1M'?monthLabel(data[j][0]):stamp(data[j][0]).slice(0,stride*dt<86400000?11:5),x,h+15,undefined,'center')}}
 stroke([[w,0],[w,h],[0,h]],'#272d37')
@@ -114,8 +114,8 @@ if(asLine)stroke(part.map(a=>[X(a[0]),Y(a[4])]),macro[coin]?.color||up,2)
 let colors=['#f6b858','#9983ff']
 ma.forEach((a,i)=>{if(flags[i])stroke(part.map(([t],j)=>[X(t),a[start+j]]).filter(v=>v[1]).map(([x,p])=>[x,Y(p)]),colors[i],1.6)})
 C.save();C.beginPath();C.rect(0,0,w,h);C.clip();if(!hidden)items().forEach(o=>shape(o));if(active)shape(active);C.restore()
-function tag(p,col){let y=Y(p);if(y<0||y>h)return;rect(w,y-11,W-w,22,col);txt(fmt(p),w+(W-w)/2,y,'white','center')}
-let last=data.at(-1),col=last[4]>=last[1]?'#149e87':'#e24b64'
+function tag(p,col){let y=Y(p);if(y<0||y>h)return;rect(w,y-11,W-w,22,col);txt(fmt(p)+(coin==='BTC.D'?'%':''),w+(W-w)/2,y,'white','center')}
+let last=data.at(-1),col=last[4]>=(macro[coin]?.scalar?data.at(-2)[4]:last[1])?'#149e87':'#e24b64'
 if(Y(last[4])<h&&Y(last[4])>0){stroke([[0,Y(last[4])],[w,Y(last[4])]],col,1,[4,4]);tag(last[4],col)}
 let j=end-1
 if(hover&&hover[0]<w&&hover[1]<h){let [x,y]=hover;j=Math.min(end-1,start+Math.floor(x/dx));x=X(data[j][0]);for(let a of [[[x,0],[x,h]],[[0,y],[w,y]]])stroke(a,'#717985',1,[4,4]);tag(P(y),'#465365');x=Math.min(w-55,Math.max(55,x));rect(x-55,h,110,26,'#37404e');txt(tf==='3M'?quarterLabel(data[j][0]):macro[coin]?iso(data[j][0]):tf==='1M'?monthLabel(data[j][0]):stamp(data[j][0]),x,h+13,'white','center')}

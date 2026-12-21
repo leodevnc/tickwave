@@ -31,7 +31,11 @@ for (const n of [4, 5, 6, 7, 8]) assert.equal(scale.time(scale.index(day(n))), d
 
 macroData.GOLD = macroData.DXY.map(row=>[...row])
 assert.deepEqual([...macroBars('GOLD','1M')[0]],[day(4),100,105,98,100,0])
-const files = ['WALCL','DXY','GOLD']
+macroData['BTC.D']=[[day(1),50],[day(2),51],[day(38),52]]
+assert.equal(macroBars('BTC.D','1M')[0][4],51)
+assert.equal(macroBars('BTC.D','3M')[0][4],52)
+const scalarSeries=name=>['BTC.D','WALCL'].includes(name)
+const files = ['BTC.D','WALCL','DXY','GOLD']
 for (const symbol of 'BTC ETH SOL XRP BNB DOGE ADA LINK AVAX WLD ZEC TRX'.split(' ')) {
   for (const interval of ['15m','1h','4h','1d','1w','1M']) files.push(symbol + interval)
 }
@@ -46,8 +50,9 @@ for (const name of files) {
     const [time, open, high, low, close, volume] = row
     const label = name + ' @ ' + time
     assert(row.every(Number.isFinite) && time > last && open > 0, label)
-    assert.equal(row.length, name === 'WALCL' ? 2 : 6, label)
-    if (name !== 'WALCL') {
+    assert.equal(row.length, scalarSeries(name) ? 2 : 6, label)
+    if(name==='BTC.D')assert(open<=100,label)
+    if (!scalarSeries(name)) {
       assert(low > 0 && low <= Math.min(open,close) && high >= Math.max(open,close) && volume >= 0, label)
     }
     last = time
@@ -70,15 +75,15 @@ assert.equal(candles[1][2],12)
 assert.equal(macroBars('WALCL','3M')[0][4],8)
 assert.deepEqual([...macroBars('GOLD','3M')[0]],[day(1),100,105,98,100,0])
 for(const sym of ['WALCL','DXY','GOLD','WLD','BTC'])assert(periodAllowed(sym,'3M'))
-for(const name of files.filter(k=>k.endsWith('1M')||['GOLD','WALCL','DXY'].includes(k))){
+for(const name of files.filter(k=>k.endsWith('1M')||['GOLD','WALCL','DXY','BTC.D'].includes(k))){
  if(!existsSync(file(name+'.json')))continue
  const rows=JSON.parse(read(name+'.json'))
- const bars=quarterly(rows,name==='WALCL')
+ const bars=quarterly(rows,scalarSeries(name))
  const groups=Map.groupBy(rows,r=>quarterLabel(r[0]))
  assert.equal(bars.length,groups.size)
  for(const [t,o,h,l,c,v] of bars){
   const part=groups.get(quarterLabel(t))
-  if(name==='WALCL'){assert.equal(c,part.at(-1)[1]);continue}
+  if(scalarSeries(name)){assert.equal(c,part.at(-1)[1]);continue}
   assert.equal(o,part[0][1])
   assert.equal(h,Math.max(...part.map(r=>r[2])))
   assert.equal(l,Math.min(...part.map(r=>r[3])))

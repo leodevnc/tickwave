@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import worker, {parseFed,parseMarket} from '../worker/index.mjs'
+import worker, {parseDominance,parseFed,parseMarket} from '../worker/index.mjs'
 const fixture='<caption>In millions of dollars</caption><series description="Total Assets"><observation index="9-Dec-26" value="6000000.00" /><observation index="16-Dec-26" value="6100000.00" /></series>'
 assert.deepEqual(parseFed(fixture),[[Date.UTC(2026,11,9),6],[Date.UTC(2026,11,16),6.1]])
 assert.throws(()=>parseFed(fixture.replace('millions','billions')))
@@ -26,3 +26,6 @@ try{
  assert.equal((await feed('DXY')).status,503)
 }finally{Date.now=now;globalThis.fetch=original}
 console.log('Feed parsing, cache, expiry and failure tests passed.')
+const observations=[['00:00',52],['01:00',0],['02:00',54],['03:00',104],['04:00',55]]
+ .map(([time,btcDominance])=>({timestamp:'2024-01-01T'+time+':00Z',btcDominance}))
+assert.deepEqual(parseDominance(observations,Date.parse('2024-01-01T03:30:00Z')),[[Date.UTC(2024,0,1),54]])
