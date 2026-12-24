@@ -34,8 +34,12 @@ assert.deepEqual([...macroBars('GOLD','1M')[0]],[day(4),100,105,98,100,0])
 macroData['BTC.D']=[[day(1),50],[day(2),51],[day(38),52]]
 assert.equal(macroBars('BTC.D','1M')[0][4],51)
 assert.equal(macroBars('BTC.D','3M')[0][4],52)
-const scalarSeries=name=>['BTC.D','WALCL'].includes(name)
-const files = ['BTC.D','WALCL','DXY','GOLD']
+macroData.TOTAL=[[day(1),1.23],[day(2),1.45],[day(38),1.51]]
+assert.equal(macroBars('TOTAL','1M')[0][4],1.45)
+assert.equal(macroBars('TOTAL','3M')[0][4],1.51)
+for(const k of ['1d','1w','1M','3M'])assert(periodAllowed('TOTAL',k))
+const scalarSeries=name=>['TOTAL','BTC.D','WALCL'].includes(name)
+const files = ['TOTAL','BTC.D','WALCL','DXY','GOLD']
 for (const symbol of 'BTC ETH SOL XRP BNB DOGE ADA LINK AVAX WLD ZEC TRX'.split(' ')) {
   for (const interval of ['15m','1h','4h','1d','1w','1M']) files.push(symbol + interval)
 }
@@ -75,7 +79,7 @@ assert.equal(candles[1][2],12)
 assert.equal(macroBars('WALCL','3M')[0][4],8)
 assert.deepEqual([...macroBars('GOLD','3M')[0]],[day(1),100,105,98,100,0])
 for(const sym of ['WALCL','DXY','GOLD','WLD','BTC'])assert(periodAllowed(sym,'3M'))
-for(const name of files.filter(k=>k.endsWith('1M')||['GOLD','WALCL','DXY','BTC.D'].includes(k))){
+for(const name of files.filter(k=>k.endsWith('1M')||['GOLD','WALCL','DXY','BTC.D','TOTAL'].includes(k))){
  if(!existsSync(file(name+'.json')))continue
  const rows=JSON.parse(read(name+'.json'))
  const bars=quarterly(rows,scalarSeries(name))

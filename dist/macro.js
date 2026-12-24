@@ -1,4 +1,5 @@
 const macro={
+ TOTAL:{name:'전체 시가총액',alias:'마켓캡 암호화폐 전체 시총 시가총액 MARKET CAP MARKETCAP CRYPTO TOTAL',unit:'조 달러',period:'1d',source:'CoinMarketCap · Total Market Cap',url:'https://coinmarketcap.com/charts/',color:'#49ddc2',scalar:true},
  'BTC.D':{name:'BTC 도미넌스',alias:'비트코인 도미넌스 BTC DOMINANCE BTCD 점유율',unit:'%',period:'1d',source:'CoinMarketCap · BTC Dominance',url:'https://coinmarketcap.com/charts/bitcoin-dominance/',color:'#f6aa39',scalar:true},
  WALCL:{scalar:true,name:'연준 총자산',alias:'FED BALANCE SHEET 연준 대차대조표',unit:'조 달러',period:'1w',source:'연준 H.4.1',url:'https://www.federalreserve.gov/releases/h41/',color:'#77b5ff'},
  GOLD:{name:'금 선물',alias:'GOLD GC=F COMEX 금선물',unit:'USD/oz',period:'1d',source:'Yahoo Finance · GC=F',url:'https://finance.yahoo.com/quote/GC%3DF/',color:'#eac466'},
@@ -71,7 +72,7 @@ function macroList(){
  let vs=a.slice(-42).map(v=>v[4]),lo=Math.min(...vs),hi=Math.max(...vs)
  b.querySelector('small').append(' · '+iso(last[0]).slice(5));b.title=m.name+' · '+iso(last[0])+' 기준';let pts=vs.map((v,i)=>i*1.3+','+(23-20*(v-lo)/(hi-lo||1))).join(' ')
  b.innerHTML+='<svg viewBox="0 0 55 26" style="width:55px;height:26px"><polyline points="'+pts+'" fill="none" stroke="'+m.color+'" stroke-width="1.6"/></svg><span style="text-align:right">'+fmt(p,s)+' '+m.unit+'<br><small class="'+color(delta)+'">'+(s==='WALCL'?'주간 ':'일간 ')+(s==='BTC.D'?pointChange(p-a.at(-2)[4]):pct(delta))+'</small></span>'
- if(coin===s)$('#stats').innerHTML='<div class=row>'+badge(s)+'<b>'+m.name+'</b><small>'+s+'</small></div><p style="font-size:24px">'+fmt(p,s)+' <small>'+m.unit+'</small></p><p class=muted>'+iso(last[0])+' 기준 · '+(s==='BTC.D'?'BTC 시가총액 ÷ 전체 암호화폐 시가총액':s==='WALCL'?'수요일 관측값':s==='GOLD'?'GC=F · 트로이온스당 달러':'거래일 종가')+'</p><p class=muted>'+(feedState[s]||'확인 중')+' · '+(s==='WALCL'?'6시간':'15분')+'마다 확인</p><a href="'+m.url+'" target="_blank" rel="noopener">'+m.source+' ↗</a>'
+ if(coin===s)$('#stats').innerHTML='<div class=row>'+badge(s)+'<b>'+m.name+'</b><small>'+s+'</small></div><p style="font-size:24px">'+fmt(p,s)+' <small>'+m.unit+'</small></p><p class=muted>'+iso(last[0])+' 기준 · '+(s==='TOTAL'?'암호화폐 전체 시가총액':s==='BTC.D'?'BTC 시가총액 ÷ 전체 암호화폐 시가총액':s==='WALCL'?'수요일 관측값':s==='GOLD'?'GC=F · 트로이온스당 달러':'거래일 종가')+'</p><p class=muted>'+(feedState[s]||'확인 중')+' · '+(s==='WALCL'?'6시간':'15분')+'마다 확인</p><a href="'+m.url+'" target="_blank" rel="noopener">'+m.source+' ↗</a>'
  }
 }
 const feedState={}, busyFeeds=new Set(), nextCheck={}
@@ -142,5 +143,5 @@ function periodAllowed(s,k){return !macro[s]||k==='1w'||k==='1M'||k==='3M'||(mac
 function macroLegend(j){
  let [t,o,h,l,c]=data[j],m=macro[coin],prev=data[j-1]?.[4]
  let delta=prev?c/prev-1:0
- return '<div class=row>'+badge(coin)+'<b>'+m.name+'</b> · '+periods[tf]+' · '+m.unit+'</div><div>'+(tf==='3M'?quarterLabel(t):tf==='1M'?monthLabel(t):iso(t))+'　<strong style="color:'+m.color+'">'+fmt(c)+'</strong>　<span class="'+color(delta)+'">'+(prev?(coin==='BTC.D'?pointChange(c-prev):pct(100*delta)):'')+'</span></div><div>'+(coin==='BTC.D'?'CoinMarketCap · BTC 시가총액 비중':coin==='WALCL'?'연준 H.4.1 · '+(tf==='3M'?'분기별 마지막 관측값':tf==='1M'?'월별 마지막 관측값':'수요일 기준'):'시 '+fmt(o)+'　고 '+fmt(h)+'　저 '+fmt(l))+'</div>'
+ return '<div class=row>'+badge(coin)+'<b>'+m.name+'</b> · '+periods[tf]+' · '+m.unit+'</div><div>'+(tf==='3M'?quarterLabel(t):tf==='1M'?monthLabel(t):iso(t))+'　<strong style="color:'+m.color+'">'+fmt(c)+'</strong>　<span class="'+color(delta)+'">'+(prev?(coin==='BTC.D'?pointChange(c-prev):pct(100*delta)):'')+'</span></div><div>'+(coin==='TOTAL'?'CoinMarketCap · 전체 암호화폐':coin==='BTC.D'?'CoinMarketCap · BTC 시가총액 비중':coin==='WALCL'?'연준 H.4.1 · '+(tf==='3M'?'분기별 마지막 관측값':tf==='1M'?'월별 마지막 관측값':'수요일 기준'):'시 '+fmt(o)+'　고 '+fmt(h)+'　저 '+fmt(l))+'</div>'
 }
