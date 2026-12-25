@@ -43,3 +43,7 @@ Open `/?symbol=BTC.D` for Bitcoin's percentage of total crypto market capitaliza
 ## Total crypto market capitalization
 
 Open `/?symbol=TOTAL` to chart CoinMarketCap's aggregate USD market cap in trillions. Each point is a sample, with the last available value used for weekly, monthly and calendar-quarter views. The active dashboard checks for updates every 15 minutes. An optional `dist/TOTAL.json` contains UTC day timestamps in milliseconds paired with USD trillions. The private snapshot begins on 2013-04-29 and uses the first available hourly reading on 2022-05-13 and 2023-01-05.
+
+## License
+
+The original project code is licensed under the [MIT License](LICENSE). Third-party market data, feeds, trademarks, and service terms are not covered by this license. The license does not grant rights to redistribute provider data.
